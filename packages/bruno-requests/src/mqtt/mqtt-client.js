@@ -107,24 +107,24 @@ class MqttClient {
       }
     }
 
-    // TLS/SSL
-    if (settings.ssl?.enabled || parsedUrl.protocol === 'mqtts') {
-      if (settings.ssl?.caCert) {
-        mqttOptions.ca = fs.readFileSync(settings.ssl.caCert);
-      }
-      if (settings.ssl?.clientCert) {
-        mqttOptions.cert = fs.readFileSync(settings.ssl.clientCert);
-      }
-      if (settings.ssl?.clientKey) {
-        mqttOptions.key = fs.readFileSync(settings.ssl.clientKey);
-      }
-      if (typeof settings.ssl?.rejectUnauthorized === 'boolean') {
-        mqttOptions.rejectUnauthorized = settings.ssl.rejectUnauthorized;
-      }
-    }
-
     let client;
     try {
+      // TLS/SSL
+      if (settings.ssl?.enabled || parsedUrl.protocol === 'mqtts') {
+        if (settings.ssl?.caCert) {
+          mqttOptions.ca = fs.readFileSync(settings.ssl.caCert);
+        }
+        if (settings.ssl?.clientCert) {
+          mqttOptions.cert = fs.readFileSync(settings.ssl.clientCert);
+        }
+        if (settings.ssl?.clientKey) {
+          mqttOptions.key = fs.readFileSync(settings.ssl.clientKey);
+        }
+        if (typeof settings.ssl?.rejectUnauthorized === 'boolean') {
+          mqttOptions.rejectUnauthorized = settings.ssl.rejectUnauthorized;
+        }
+      }
+
       this.eventCallback('main:mqtt:connecting', requestId, collectionUid, {
         timestamp: Date.now(),
         seq: seq.next(requestId, collectionUid)
@@ -134,9 +134,11 @@ class MqttClient {
 
       // Wait for the connection to be established before returning
       // so callers (e.g. auto-subscribe) can rely on client.connected === true
+      let connack;
       await new Promise((resolve, reject) => {
-        const onConnect = () => {
+        const onConnect = (conn) => {
           client.removeListener('error', onError);
+          connack = conn;
           resolve();
         };
         const onError = (err) => {
@@ -150,18 +152,20 @@ class MqttClient {
       this.activeConnections.set(requestId, { collectionUid, client });
       this.#setupEventHandlers(client, requestId, collectionUid);
 
+      // Emit the initial open event (the 'connect' handler in setupEventHandlers
+      // only fires on reconnects since the Promise already consumed the first one).
+      this.eventCallback('main:mqtt:open', requestId, collectionUid, {
+        timestamp: Date.now(),
+        sessionPresent: connack?.sessionPresent ?? false,
+        seq: seq.next(requestId, collectionUid)
+      });
+
       return client;
     } catch (error) {
       if (client) {
         client.removeAllListeners();
         client.end(true);
       }
-      console.error('Error creating MQTT connection:', error);
-      this.eventCallback('main:mqtt:error', requestId, collectionUid, {
-        error: error.message,
-        timestamp: Date.now(),
-        seq: seq.next(requestId, collectionUid)
-      });
       throw error;
     }
   }

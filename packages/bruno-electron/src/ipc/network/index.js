@@ -768,8 +768,8 @@ const registerNetworkIpc = (mainWindow) => {
         if (_item) {
           // WS/gRPC items live on separate IPC channels and can't be driven via
           // the HTTP runRequest. Record a Skipped row so the user sees feedback.
-          if (_item.type === 'ws-request' || _item.type === 'grpc-request') {
-            const protocolLabel = _item.type === 'ws-request' ? 'WebSocket' : 'gRPC';
+          if (_item.type === 'ws-request' || _item.type === 'grpc-request' || _item.type === 'mqtt-request') {
+            const protocolLabel = _item.type === 'ws-request' ? 'WebSocket' : _item.type === 'grpc-request' ? 'gRPC' : 'MQTT';
             const startedAt = Date.now();
             callerBru?._recordScriptedRequest?.({
               source: 'runRequest',
@@ -1459,8 +1459,8 @@ const registerNetworkIpc = (mainWindow) => {
           if (_item) {
             // WS/gRPC items live on separate IPC channels and can't be driven via
             // the HTTP runRequest. Record a Skipped row so the user sees feedback.
-            if (_item.type === 'ws-request' || _item.type === 'grpc-request') {
-              const protocolLabel = _item.type === 'ws-request' ? 'WebSocket' : 'gRPC';
+            if (_item.type === 'ws-request' || _item.type === 'grpc-request' || _item.type === 'mqtt-request') {
+              const protocolLabel = _item.type === 'ws-request' ? 'WebSocket' : _item.type === 'grpc-request' ? 'gRPC' : 'MQTT';
               const startedAt = Date.now();
               callerBru?._recordScriptedRequest?.({
                 source: 'runRequest',
