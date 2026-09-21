@@ -9,7 +9,8 @@ export const PRESET_REQUEST_TYPES = {
   HTTP: 'http',
   GRAPHQL: 'graphql',
   GRPC: 'grpc',
-  WS: 'ws'
+  WS: 'ws',
+  MQTT: 'mqtt'
 };
 
 export const DEFAULT_PRESET_REQUEST_TYPE = PRESET_REQUEST_TYPES.HTTP;

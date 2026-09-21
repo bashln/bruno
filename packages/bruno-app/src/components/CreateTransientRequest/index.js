@@ -1,8 +1,8 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
-import { IconPlus, IconApi, IconBrandGraphql, IconPlugConnected, IconCode } from '@tabler/icons';
+import { IconPlus, IconApi, IconBrandGraphql, IconPlugConnected, IconCode, IconBroadcast } from '@tabler/icons';
 import ActionIcon from 'ui/ActionIcon/index';
 import Dropdown from 'components/Dropdown';
-import { newHttpRequest, newGrpcRequest, newWsRequest } from 'providers/ReduxStore/slices/collections/actions';
+import { newHttpRequest, newGrpcRequest, newWsRequest, newMqttRequest } from 'providers/ReduxStore/slices/collections/actions';
 import { sanitizeName } from 'utils/common/regex';
 import toast from 'react-hot-toast';
 import { useDispatch, useSelector } from 'react-redux';
@@ -123,6 +123,24 @@ const CreateTransientRequest = ({ collectionUid }) => {
     ).catch((err) => toast.error(formatIpcError(err) || 'An error occurred while adding the request'));
   }, [dispatch, collection, collectionPresets.requestUrl]);
 
+  const handleCreateMqttRequest = useCallback(() => {
+    if (!collection) return;
+
+    const uniqueName = generateTransientRequestName(collection);
+    const filename = sanitizeName(uniqueName);
+
+    dispatch(
+      newMqttRequest({
+        requestName: uniqueName,
+        filename: filename,
+        requestUrl: collectionPresets.requestUrl,
+        collectionUid: collection.uid,
+        itemUid: null,
+        isTransient: true
+      })
+    ).catch((err) => toast.error(formatIpcError(err) || 'An error occurred while adding the request'));
+  }, [dispatch, collection, collectionPresets.requestUrl]);
+
   const handleItemClick = (type) => {
     if (dropdownTippyRef.current) {
       dropdownTippyRef.current.hide();
@@ -139,6 +157,9 @@ const CreateTransientRequest = ({ collectionUid }) => {
         break;
       case REQUEST_TYPE.WS:
         handleCreateWebSocketRequest();
+        break;
+      case REQUEST_TYPE.MQTT:
+        handleCreateMqttRequest();
         break;
     }
   };
@@ -199,6 +220,12 @@ const CreateTransientRequest = ({ collectionUid }) => {
           <IconPlugConnected size={16} strokeWidth={2} />
         </div>
         <div className="dropdown-label">WebSocket</div>
+      </div>
+      <div className="dropdown-item" onClick={() => handleItemClick(REQUEST_TYPE.MQTT)}>
+        <div className="dropdown-icon">
+          <IconBroadcast size={16} strokeWidth={2} />
+        </div>
+        <div className="dropdown-label">MQTT</div>
       </div>
     </Dropdown>
   );

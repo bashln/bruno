@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconApi, IconBrandGraphql, IconCode, IconPlugConnected } from '@tabler/icons';
+import { IconApi, IconBrandGraphql, IconCode, IconPlugConnected, IconBroadcast } from '@tabler/icons';
 import { PRESET_REQUEST_TYPES } from 'utils/common/constants';
 
 export const requestTypeItems = [
@@ -26,5 +26,11 @@ export const requestTypeItems = [
     'label': 'WebSocket',
     'icon': <IconPlugConnected size={16} strokeWidth={1.5} />,
     'data-testid': 'presets-request-type-ws'
+  },
+  {
+    'value': PRESET_REQUEST_TYPES.MQTT,
+    'label': 'MQTT',
+    'icon': <IconBroadcast size={16} strokeWidth={1.5} />,
+    'data-testid': 'presets-request-type-mqtt'
   }
 ];

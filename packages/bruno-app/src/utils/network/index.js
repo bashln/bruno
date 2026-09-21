@@ -395,3 +395,34 @@ export const getMqttConnectionStatus = async (requestId) => {
   const { ipcRenderer } = window;
   return ipcRenderer.invoke('renderer:mqtt:connection-status', requestId);
 };
+
+// Used by the generic sendRequest flow (Run button / keyboard shortcut).
+// Connects first when needed, then publishes the configured message.
+export const sendMqttRequest = async (item, collection, environment, runtimeVariables) => {
+  const { ipcRenderer } = window;
+  const requestId = item.uid;
+  const request = item.draft ? item.draft : item;
+
+  const statusResult = await ipcRenderer.invoke('renderer:mqtt:connection-status', requestId);
+  if (statusResult?.status !== 'connected') {
+    const connectionResult = await ipcRenderer.invoke('renderer:mqtt:start-connection', {
+      request,
+      collection,
+      environment,
+      runtimeVariables
+    });
+    if (connectionResult?.success === false) {
+      throw new Error(connectionResult.error || 'Failed to connect to MQTT broker');
+    }
+  }
+
+  const publishResult = await ipcRenderer.invoke('renderer:mqtt:publish', {
+    item: request,
+    collection,
+    environment,
+    runtimeVariables
+  });
+  if (publishResult?.success === false) {
+    throw new Error(publishResult.error || 'Failed to publish MQTT message');
+  }
+};

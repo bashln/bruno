@@ -31,7 +31,7 @@ import {
   isPutObjectPresignedUrl
 } from 'utils/collections';
 import { uuid, waitForNextTick } from 'utils/common';
-import { cancelNetworkRequest, connectWS, sendGrpcRequest, sendNetworkRequest, sendWsRequest } from 'utils/network/index';
+import { cancelNetworkRequest, connectWS, sendGrpcRequest, sendMqttRequest, sendNetworkRequest, sendWsRequest } from 'utils/network/index';
 import { callIpc } from 'utils/common/ipc';
 import brunoClipboard from 'utils/bruno-clipboard';
 
@@ -660,6 +660,7 @@ export const sendRequest = (item, collectionUid) => (dispatch, getState) => {
     });
     const isGrpcRequest = itemCopy.type === 'grpc-request';
     const isWsRequest = itemCopy.type === 'ws-request';
+    const isMqttRequest = itemCopy.type === 'mqtt-request';
     if (isGrpcRequest) {
       sendGrpcRequest(itemCopy, collectionCopy, environment, collectionCopy.runtimeVariables)
         .then(resolve)
@@ -670,6 +671,12 @@ export const sendRequest = (item, collectionUid) => (dispatch, getState) => {
       const wsMessages = itemCopy.draft?.request?.body?.ws || itemCopy.request?.body?.ws || [];
       const wsSelectedMessageIndex = Math.max(0, wsMessages.findIndex((msg) => msg.selected));
       sendWsRequest(itemCopy, collectionCopy, environment, collectionCopy.runtimeVariables, wsSelectedMessageIndex)
+        .then(resolve)
+        .catch((err) => {
+          toast.error(err.message);
+        });
+    } else if (isMqttRequest) {
+      sendMqttRequest(itemCopy, collectionCopy, environment, collectionCopy.runtimeVariables)
         .then(resolve)
         .catch((err) => {
           toast.error(err.message);

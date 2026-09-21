@@ -6,6 +6,7 @@ import { stringifyYml } from '../utils';
 import { isNonEmptyString } from '../../../utils';
 import { toOpenCollectionVariables } from '../common/variables';
 import { toOpenCollectionScripts } from '../common/scripts';
+import { HTTP_SCRIPT_KEYS } from '@usebruno/common';
 
 const stringifyMqttRequest = (item: BrunoItem): string => {
   try {
@@ -102,7 +103,7 @@ const stringifyMqttRequest = (item: BrunoItem): string => {
       hasRuntime = true;
     }
 
-    const scripts: Scripts | undefined = toOpenCollectionScripts(brunoRequest);
+    const scripts: Scripts | undefined = toOpenCollectionScripts(brunoRequest, HTTP_SCRIPT_KEYS);
     if (scripts) {
       runtime.scripts = scripts;
       hasRuntime = true;

@@ -660,7 +660,10 @@ const mqttRequestSchema = Yup.object({
       userProperties: Yup.array().of(keyValueSchema).nullable()
     }).noUnknown(true).strict().nullable()
       .when('mqttVersion', {
+        // MQTT 5.0 properties are only meaningful for protocol version 5.0;
+        // for 3.1.1 we drop them (normalize to null) so persisted data stays clean.
         is: '5.0',
+        then: (schema) => schema,
         otherwise: (schema) => schema.transform(() => null).nullable()
       })
   }).noUnknown(true).strict().required(),

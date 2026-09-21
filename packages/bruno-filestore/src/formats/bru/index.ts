@@ -42,6 +42,9 @@ export const parseBruRequest = (data: string | any, parsed: boolean = false): an
       case 'ws':
         requestType = 'ws-request';
         break;
+      case 'mqtt':
+        requestType = 'mqtt-request';
+        break;
       default:
         requestType = 'http-request';
     }
@@ -51,6 +54,7 @@ export const parseBruRequest = (data: string | any, parsed: boolean = false): an
     const urlPath: Record<typeof requestType, string> = {
       'grpc-request': 'grpc.url',
       'ws-request': 'ws.url',
+      'mqtt-request': 'mqtt.url',
       'default': 'http.url'
     };
 
@@ -114,6 +118,57 @@ export const parseBruRequest = (data: string | any, parsed: boolean = false): an
           }
         ])
       });
+    } else if (requestType === 'mqtt-request') {
+      const mqttConfig = _.get(json, 'mqtt', {});
+      const toBool = (value: any, fallback: boolean) => {
+        if (value === undefined || value === null || value === '') return fallback;
+        return value === true || value === 'true';
+      };
+      const toNum = (value: any, fallback: number) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : fallback;
+      };
+      const settings = {
+        clientId: _.get(mqttConfig, 'clientId', ''),
+        mqttVersion: _.get(mqttConfig, 'mqttVersion', '5.0'),
+        keepAlive: toNum(_.get(mqttConfig, 'keepAlive'), 60),
+        cleanSession: toBool(_.get(mqttConfig, 'cleanSession'), true),
+        connectTimeout: toNum(_.get(mqttConfig, 'connectTimeout'), 30000),
+        username: _.get(mqttConfig, 'username', '') || null,
+        password: _.get(mqttConfig, 'password', '') || null,
+        ssl: {
+          enabled: toBool(_.get(mqttConfig, 'ssl'), false),
+          rejectUnauthorized: toBool(_.get(mqttConfig, 'rejectUnauthorized'), true),
+          caCert: _.get(mqttConfig, 'caCert', '') || null,
+          clientCert: _.get(mqttConfig, 'clientCert', '') || null,
+          clientKey: _.get(mqttConfig, 'clientKey', '') || null
+        },
+        v5Properties: null
+      };
+
+      (transformedJson.request as any) = {
+        url: _.get(mqttConfig, 'url', ''),
+        publish: {
+          topic: _.get(mqttConfig, 'topic', ''),
+          qos: toNum(_.get(mqttConfig, 'qos'), 0),
+          retain: toBool(_.get(mqttConfig, 'retain'), false),
+          payload: {
+            type: _.get(mqttConfig, 'payloadType', 'json'),
+            content: _.get(json, 'body.mqtt', '') || ''
+          }
+        },
+        subscriptions: (_.get(json, 'subscriptions', []) as any[]).map((sub: any) => ({
+          topic: _.get(sub, 'topic', ''),
+          qos: toNum(_.get(sub, 'qos'), 0),
+          enabled: toBool(_.get(sub, 'enabled'), true)
+        })),
+        settings,
+        script: _.get(json, 'script', {}),
+        vars: _.get(json, 'vars', {}),
+        assertions: _.get(json, 'assertions', []),
+        tests: _.get(json, 'tests', ''),
+        docs: _.get(json, 'docs', '')
+      };
     } else {
       // For HTTP and GraphQL
       (transformedJson.request as any).params = _.get(json, 'params', []);
@@ -168,6 +223,9 @@ export const stringifyBruRequest = (json: any): string => {
         break;
       case 'ws-request':
         type = 'ws';
+        break;
+      case 'mqtt-request':
+        type = 'mqtt';
         break;
       default:
         type = 'http';
@@ -238,11 +296,49 @@ export const stringifyBruRequest = (json: any): string => {
           }
         ])
       });
+    } else if (type === 'mqtt') {
+      const request = _.get(json, 'request', {});
+      const publish = _.get(request, 'publish', {});
+      const settings = _.get(request, 'settings', {});
+      const ssl = _.get(settings, 'ssl', {});
+
+      bruJson.mqtt = {
+        url: _.get(request, 'url'),
+        clientId: _.get(settings, 'clientId', ''),
+        mqttVersion: _.get(settings, 'mqttVersion', '5.0'),
+        keepAlive: _.get(settings, 'keepAlive', 60),
+        cleanSession: _.get(settings, 'cleanSession', true),
+        connectTimeout: _.get(settings, 'connectTimeout', 30000),
+        username: _.get(settings, 'username', '') || '',
+        password: _.get(settings, 'password', '') || '',
+        ssl: _.get(ssl, 'enabled', false),
+        rejectUnauthorized: _.get(ssl, 'rejectUnauthorized', true),
+        caCert: _.get(ssl, 'caCert', '') || '',
+        clientCert: _.get(ssl, 'clientCert', '') || '',
+        clientKey: _.get(ssl, 'clientKey', '') || '',
+        topic: _.get(publish, 'topic', ''),
+        qos: _.get(publish, 'qos', 0),
+        retain: _.get(publish, 'retain', false),
+        payloadType: _.get(publish, 'payload.type', 'json')
+      };
+
+      bruJson.body = {
+        mode: 'mqtt',
+        mqtt: _.get(publish, 'payload.content', '') || ''
+      };
+
+      bruJson.subscriptions = (_.get(request, 'subscriptions', []) as any[]).map((sub: any) => ({
+        topic: _.get(sub, 'topic', ''),
+        qos: _.get(sub, 'qos', 0),
+        enabled: _.get(sub, 'enabled', true) !== false
+      }));
     }
 
     // Common fields for all request types
     if (type === 'grpc') {
       bruJson.metadata = _.get(json, 'request.headers', []); // Use metadata for gRPC
+    } else if (type === 'mqtt') {
+      // MQTT requests do not use headers
     } else {
       bruJson.headers = _.get(json, 'request.headers', []); // Use headers for HTTP/GraphQL
     }

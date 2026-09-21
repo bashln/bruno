@@ -26,7 +26,7 @@ const prepareMqttRequest = (item, collection, environment, runtimeVariables) => 
   const envVars = getEnvVars(environment);
   const processEnvVars = getProcessEnvVars(collection.uid);
 
-  let mqttRequest = {
+  const mqttRequest = {
     uid: item.uid,
     url: request.url,
     publish: cloneDeep(request.publish),
@@ -48,6 +48,8 @@ const prepareMqttRequest = (item, collection, environment, runtimeVariables) => 
 };
 
 let mqttClient;
+
+const getMqttClient = () => mqttClient;
 
 const registerMqttEventHandlers = (window) => {
   const sendEvent = (eventName, ...args) => {
@@ -174,6 +176,6 @@ const registerMqttEventHandlers = (window) => {
 
 module.exports = {
   registerMqttEventHandlers,
-  mqttClient,
+  getMqttClient,
   prepareMqttRequest
 };

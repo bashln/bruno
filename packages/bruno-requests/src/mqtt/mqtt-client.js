@@ -53,6 +53,15 @@ class MqttClient {
       throw new Error('Invalid MQTT broker URL');
     }
 
+    // Close any existing connection for this request before creating a new one
+    // to avoid leaking the previous client and its event listeners.
+    const existingConnection = this.activeConnections.get(requestId);
+    if (existingConnection?.client) {
+      existingConnection.client.removeAllListeners();
+      existingConnection.client.end(true);
+      this.activeConnections.delete(requestId);
+    }
+
     const mqttOptions = {
       clientId: settings.clientId || `bruno-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
       protocolVersion: settings.mqttVersion === '5.0' ? 5 : 4,
@@ -326,24 +335,21 @@ class MqttClient {
     });
 
     client.on('close', () => {
+      const connectionMeta = this.activeConnections.get(requestId);
+      // Ignore close events from stale clients that have already been replaced
+      if (!connectionMeta || connectionMeta.client !== client) return;
+
+      this.activeConnections.delete(requestId);
       this.eventCallback('main:mqtt:close', requestId, collectionUid, {
         timestamp: Date.now(),
         seq: seq.next(requestId, collectionUid)
       });
-      this.activeConnections.delete(requestId);
       seq.clean(requestId, collectionUid);
     });
 
     client.on('error', (error) => {
       this.eventCallback('main:mqtt:error', requestId, collectionUid, {
         error: error.message,
-        timestamp: Date.now(),
-        seq: seq.next(requestId, collectionUid)
-      });
-    });
-
-    client.on('offline', () => {
-      this.eventCallback('main:mqtt:close', requestId, collectionUid, {
         timestamp: Date.now(),
         seq: seq.next(requestId, collectionUid)
       });

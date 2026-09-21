@@ -13,7 +13,7 @@ const stripLastLine = (text) => {
 };
 
 const jsonToBru = (json) => {
-  const { meta, http, grpc, ws, params, headers, metadata, auth, body, script, tests, vars, assertions, settings, app, docs, examples } = json;
+  const { meta, http, grpc, ws, mqtt, subscriptions, params, headers, metadata, auth, body, script, tests, vars, assertions, settings, app, docs, examples } = json;
 
   let bru = '';
 
@@ -116,6 +116,53 @@ const jsonToBru = (json) => {
 }
 
 `;
+  }
+
+  if (mqtt && mqtt.url) {
+    bru += `mqtt {
+  url: ${mqtt.url}`;
+
+    const scalarKeys = [
+      'clientId',
+      'mqttVersion',
+      'keepAlive',
+      'cleanSession',
+      'connectTimeout',
+      'username',
+      'password',
+      'ssl',
+      'rejectUnauthorized',
+      'caCert',
+      'clientCert',
+      'clientKey',
+      'topic',
+      'qos',
+      'retain',
+      'payloadType'
+    ];
+
+    for (const key of scalarKeys) {
+      const value = mqtt[key];
+      if (value !== undefined && value !== null && value !== '') {
+        bru += `
+  ${key}: ${value}`;
+      }
+    }
+
+    bru += `
+}
+
+`;
+  }
+
+  if (subscriptions && subscriptions.length) {
+    subscriptions.forEach((sub) => {
+      bru += `mqtt:subscription {\n`;
+      bru += `${indentString(`topic: ${sub.topic || ''}`)}\n`;
+      bru += `${indentString(`qos: ${sub.qos ?? 0}`)}\n`;
+      bru += `${indentString(`enabled: ${sub.enabled !== false}`)}\n`;
+      bru += '}\n\n';
+    });
   }
 
   if (params && params.length) {
@@ -667,6 +714,12 @@ ${indentString(body.sparql)}
         bru += '}\n\n';
       });
     }
+  }
+
+  if (body && body.mode === 'mqtt') {
+    bru += `body:mqtt {\n`;
+    bru += `${indentString(body.mqtt || '')}\n`;
+    bru += '}\n\n';
   }
 
   let reqvars = _.get(vars, 'req');

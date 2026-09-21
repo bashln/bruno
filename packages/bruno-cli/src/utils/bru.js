@@ -67,6 +67,9 @@ const bruToJson = (bru) => {
       case 'ws':
         requestType = 'ws-request';
         break;
+      case 'mqtt':
+        requestType = 'mqtt-request';
+        break;
       default:
         requestType = 'http-request';
     }
@@ -115,6 +118,56 @@ const bruToJson = (bru) => {
       transformedJson.request.body = {
         mode: 'ws',
         ws: [bodyFromBru]
+      };
+    } else if (requestType === 'mqtt-request') {
+      const mqttConfig = _.get(json, 'mqtt', {});
+      const toBool = (value, fallback) => {
+        if (value === undefined || value === null || value === '') return fallback;
+        return value === true || value === 'true';
+      };
+      const toNum = (value, fallback) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : fallback;
+      };
+
+      transformedJson.request = {
+        url: _.get(mqttConfig, 'url', ''),
+        publish: {
+          topic: _.get(mqttConfig, 'topic', ''),
+          qos: toNum(_.get(mqttConfig, 'qos'), 0),
+          retain: toBool(_.get(mqttConfig, 'retain'), false),
+          payload: {
+            type: _.get(mqttConfig, 'payloadType', 'json'),
+            content: _.get(json, 'body.mqtt', '') || ''
+          }
+        },
+        subscriptions: (_.get(json, 'subscriptions', []) || []).map((sub) => ({
+          topic: _.get(sub, 'topic', ''),
+          qos: toNum(_.get(sub, 'qos'), 0),
+          enabled: toBool(_.get(sub, 'enabled'), true)
+        })),
+        settings: {
+          clientId: _.get(mqttConfig, 'clientId', ''),
+          mqttVersion: _.get(mqttConfig, 'mqttVersion', '5.0'),
+          keepAlive: toNum(_.get(mqttConfig, 'keepAlive'), 60),
+          cleanSession: toBool(_.get(mqttConfig, 'cleanSession'), true),
+          connectTimeout: toNum(_.get(mqttConfig, 'connectTimeout'), 30000),
+          username: _.get(mqttConfig, 'username', '') || null,
+          password: _.get(mqttConfig, 'password', '') || null,
+          ssl: {
+            enabled: toBool(_.get(mqttConfig, 'ssl'), false),
+            rejectUnauthorized: toBool(_.get(mqttConfig, 'rejectUnauthorized'), true),
+            caCert: _.get(mqttConfig, 'caCert', '') || null,
+            clientCert: _.get(mqttConfig, 'clientCert', '') || null,
+            clientKey: _.get(mqttConfig, 'clientKey', '') || null
+          },
+          v5Properties: null
+        },
+        script: _.get(json, 'script', {}),
+        vars: _.get(json, 'vars', {}),
+        assertions: _.get(json, 'assertions', []),
+        tests: _.get(json, 'tests', ''),
+        docs: _.get(json, 'docs', '')
       };
     } else {
       transformedJson.request.method = _.upperCase(_.get(json, 'http.method'));
