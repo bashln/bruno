@@ -48,6 +48,17 @@ const getEffectiveAuthSource = (collection, item) => {
 };
 
 const Timeline = ({ collection, item }) => {
+  // MQTT requests use the Messages tab for their timeline, not this component
+  if (item.type === 'mqtt-request') {
+    return (
+      <StyledWrapper className="pb-4 w-full flex flex-grow flex-col">
+        <div className="text-sm text-gray-500 p-4 text-center">
+          MQTT messages are shown in the Messages tab.
+        </div>
+      </StyledWrapper>
+    );
+  }
+
   const wrapperRef = useRef(null);
   const [scroll, setScroll] = usePersistedState({ key: `response-timeline-scroll-${item.uid}`, default: 0 });
   useTrackScroll({ ref: wrapperRef, selector: null, onChange: setScroll, initialValue: scroll });

@@ -69,6 +69,7 @@ tests/benchmarks/results/
 CLAUDE.local.md
 AGENTS.md
 *.plan.md
+/openspec/
 
 # packages dist
 packages/bruno-filestore/dist

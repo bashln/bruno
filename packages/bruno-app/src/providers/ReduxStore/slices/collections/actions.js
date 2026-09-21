@@ -1762,6 +1762,121 @@ export const newWsRequest = (params) => (dispatch, getState) => {
   });
 };
 
+export const newMqttRequest = (params) => (dispatch, getState) => {
+  const { requestName, filename, requestUrl, collectionUid, itemUid, isTransient = false } = params;
+
+  return new Promise((resolve, reject) => {
+    const state = getState();
+    const collection = findCollectionByUid(state.collections.collections, collectionUid);
+    if (!collection) {
+      return reject(new Error('Collection not found'));
+    }
+
+    // Get temp directory if isTransient is true
+    const tempDirectory = isTransient ? state.collections.tempDirectories?.[collectionUid] : null;
+
+    const item = {
+      uid: uuid(),
+      name: requestName,
+      filename,
+      type: 'mqtt-request',
+      isTransient: isTransient,
+      request: {
+        url: requestUrl || '',
+        publish: {
+          topic: '',
+          qos: 0,
+          retain: false,
+          payload: {
+            type: 'json',
+            content: '{}'
+          }
+        },
+        subscriptions: [],
+        settings: {
+          clientId: '',
+          mqttVersion: '5.0',
+          keepAlive: 60,
+          cleanSession: true,
+          connectTimeout: 30000,
+          username: null,
+          password: null,
+          ssl: {
+            enabled: false,
+            rejectUnauthorized: true,
+            caCert: null,
+            clientCert: null,
+            clientKey: null
+          },
+          v5Properties: null
+        },
+        script: {
+          req: null,
+          res: null
+        },
+        vars: {
+          req: [],
+          res: []
+        },
+        assertions: [],
+        tests: null,
+        docs: null
+      }
+    };
+
+    const resolvedFilename = resolveRequestFilename(filename, collection.format);
+
+    if (isTransient) {
+      // Transient requests are always created in temp directory
+      const items = filter(collection.items, (i) => isItemAFolder(i) || isItemARequest(i));
+      item.seq = items.length + 1;
+      const fullName = path.join(tempDirectory, resolvedFilename);
+      const { ipcRenderer } = window;
+      ipcRenderer
+        .invoke('renderer:new-request', fullName, item)
+        .then((result) => {
+          dispatch(
+            insertTaskIntoQueue({
+              uid: uuid(),
+              type: 'OPEN_REQUEST',
+              collectionUid,
+              itemPathname: result?.pathname || fullName,
+              preview: false
+            })
+          );
+          resolve();
+        })
+        .catch(reject);
+    } else {
+      // Regular request (can be at root or in a folder)
+      const parentItem = itemUid ? findItemInCollection(collection, itemUid) : collection;
+
+      if (!parentItem) {
+        return reject(new Error('Parent item not found'));
+      }
+
+      const items = filter(parentItem.items, (i) => isItemAFolder(i) || isItemARequest(i));
+      item.seq = items.length + 1;
+      const fullName = path.join(parentItem.pathname, resolvedFilename);
+      const { ipcRenderer } = window;
+      ipcRenderer
+        .invoke('renderer:new-request', fullName, item)
+        .then((result) => {
+          dispatch(
+            insertTaskIntoQueue({
+              uid: uuid(),
+              type: 'OPEN_REQUEST',
+              collectionUid,
+              itemPathname: result?.pathname || fullName
+            })
+          );
+          resolve();
+        })
+        .catch(reject);
+    }
+  });
+};
+
 /**
  * Opens a URL clicked inside a CodeMirror editor (see utils/codemirror/linkAware.js) as a new
  * transient request in the same collection. `requestType` is decided by the caller - either the
