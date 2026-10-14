@@ -64,6 +64,10 @@ const config = {
       {
         target: 'rpm',
         arch: ['x64', 'arm64']
+      },
+      {
+        target: 'pacman',
+        arch: ['x64', 'arm64']
       }
     ],
     protocols: [
@@ -90,6 +94,25 @@ const config = {
       'libuuid1',
       'libsecret-1-0',
       'libasound2' // #1036
+    ]
+  },
+  pacman: {
+    // Docs: https://www.electron.build/app-builder-lib.interface.linuxtargetspecificoptions#depends
+    // electron-builder's built-in pacman defaults still list libraries that Electron
+    // statically links and Arch no longer packages (http-parser, c-ares, re2, snappy,
+    // minizip, libevent, libvpx), so `pacman -U` fails with "cannot resolve". Mirror the
+    // deb dependencies with their Arch package names instead.
+    depends: [
+      'gtk3',
+      'libnotify',
+      'nss',
+      'libxss',
+      'libxtst',
+      'xdg-utils',
+      'at-spi2-core',
+      'util-linux', // provides libuuid
+      'libsecret',
+      'alsa-lib'
     ]
   },
   win: {

@@ -35,6 +35,9 @@ elif [ "$1" == "deb" ]; then
 elif [ "$1" == "rpm" ]; then
   echo "Building rpm distribution"
   npm run dist:rpm --workspace=packages/bruno-electron
+elif [ "$1" == "pacman" ]; then
+  echo "Building pacman distribution (Arch Linux)"
+  npm run dist:pacman --workspace=packages/bruno-electron
 elif [ "$1" == "linux" ]; then
   echo "Building linux distribution"
   npm run dist:linux --workspace=packages/bruno-electron

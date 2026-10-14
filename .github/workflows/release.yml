@@ -1,0 +1,111 @@
+name: Build Installers
+
+# Packages the desktop app for the platforms this fork ships:
+#   - Windows: NSIS installer (.exe)
+#   - Linux: AppImage + pacman package (Arch Linux)
+#
+# Pushing a `v*` tag builds the installers and attaches them to a GitHub
+# Release for that tag. Running the workflow manually (Actions -> Build
+# Installers -> Run workflow) builds the same installers and leaves them as
+# run artifacts, without creating a release.
+#
+# Artifact file names come from the version in packages/bruno-electron/package.json
+# (e.g. bruno_2.0.0_x64_win.exe), so a tag should match that version.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-installer:
+    name: Windows Installer
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node Dependencies
+        uses: ./.github/actions/common/setup-node-deps
+        with:
+          shell: pwsh
+
+      - name: Build Renderer
+        shell: pwsh
+        run: npm run build:web
+
+      - name: Build Installer
+        shell: pwsh
+        run: node ./scripts/build-electron.js
+
+      - name: Upload Installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: bruno-windows
+          path: packages/bruno-electron/out/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  linux-packages:
+    name: Linux Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node Dependencies
+        uses: ./.github/actions/common/setup-node-deps
+
+      - name: Build Renderer
+        run: npm run build:web
+
+      - name: Build AppImage
+        run: node ./scripts/build-electron.js
+
+      - name: Build pacman Package (Arch Linux)
+        # Packages the tree staged by the previous step. Going through
+        # build:electron:pacman would wipe packages/bruno-electron/out and
+        # drop the AppImage built above.
+        run: npm run dist:pacman --workspace=packages/bruno-electron
+
+      - name: Upload Packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: bruno-linux
+          path: |
+            packages/bruno-electron/out/*.AppImage
+            packages/bruno-electron/out/*.pacman
+            packages/bruno-electron/out/*.pkg.tar.*
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-installer, linux-packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Installers
+        uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or Update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --generate-notes
+          gh release upload "$tag" dist/* --clobber

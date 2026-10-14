@@ -19,6 +19,7 @@
     "dist:linux": "electron-builder --linux AppImage --config electron-builder-config.js",
     "dist:deb": "electron-builder --linux deb --config electron-builder-config.js",
     "dist:rpm": "electron-builder --linux rpm --config electron-builder-config.js",
+    "dist:pacman": "electron-builder --linux pacman --config electron-builder-config.js",
     "dist:snap": "electron-builder --linux snap --config electron-builder-config.js",
     "pack": "electron-builder --dir",
     "test": "node --experimental-vm-modules $(npx which jest)",

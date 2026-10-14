@@ -1,7 +1,6 @@
 const os = require('os');
 const fs = require('fs-extra');
-const util = require('util');
-const spawn = util.promisify(require('child_process').spawn);
+const { spawn } = require('child_process');
 const path = require('path');
 
 async function deleteFileIfExists(filePath) {
@@ -18,18 +17,14 @@ async function deleteFileIfExists(filePath) {
   }
 }
 
-async function copyFolderIfExists(srcPath, destPath) {
-  try {
-    const exists = await fs.pathExists(srcPath);
-    if (exists) {
-      await fs.copy(srcPath, destPath);
-      console.log(`${srcPath} has been successfully copied.`);
-    } else {
-      console.log(`${srcPath} was not copied as it does not exist.`);
-    }
-  } catch (err) {
-    console.error(`Error while checking the existence of ${srcPath}: ${err}`);
+async function copyFolder(srcPath, destPath) {
+  const exists = await fs.pathExists(srcPath);
+  if (!exists) {
+    throw new Error(`${srcPath} does not exist. Run "npm run build:web" before packaging the app.`);
   }
+
+  await fs.copy(srcPath, destPath);
+  console.log(`${srcPath} has been successfully copied.`);
 }
 
 async function removeSourceMapFiles(directory) {
@@ -47,15 +42,13 @@ async function removeSourceMapFiles(directory) {
   }
 }
 
-async function execCommandWithOutput(command) {
-  return new Promise(async (resolve, reject) => {
-    const childProcess = await spawn(command, {
+function execCommandWithOutput(command) {
+  return new Promise((resolve, reject) => {
+    const childProcess = spawn(command, {
       stdio: 'inherit',
       shell: true
     });
-    childProcess.on('error', (error) => {
-      reject(error);
-    });
+    childProcess.on('error', reject);
     childProcess.on('exit', (code) => {
       if (code === 0) {
         resolve();
@@ -79,7 +72,7 @@ async function main() {
     console.log('The directory has been created successfully!');
 
     // Copy build
-    await copyFolderIfExists('packages/bruno-app/dist', 'packages/bruno-electron/web');
+    await copyFolder('packages/bruno-app/dist', 'packages/bruno-electron/web');
 
     // Update static paths
     const files = await fs.readdir('packages/bruno-electron/web');
@@ -126,6 +119,7 @@ async function main() {
     await execCommandWithOutput(`npm run dist:${osArg} --workspace=packages/bruno-electron`);
   } catch (error) {
     console.error('An error occurred:', error);
+    process.exitCode = 1;
   }
 }
 
